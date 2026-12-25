@@ -12,6 +12,7 @@ src-tauri/gen/
 # --- Bundled Python sidecar binaries (built artifacts) ---
 src-tauri/binaries/
 engine/build/
+/build/
 engine/dist/
 engine/*.spec.bak
 

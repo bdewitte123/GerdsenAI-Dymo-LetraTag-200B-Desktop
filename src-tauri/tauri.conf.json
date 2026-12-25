@@ -41,8 +41,17 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "category": "Utility",
     "macOS": {
       "minimumSystemVersion": "10.13"
+    },
+    "linux": {
+      "deb": {
+        "depends": ["bluez"]
+      },
+      "rpm": {
+        "depends": ["bluez"]
+      }
     }
   }
 }

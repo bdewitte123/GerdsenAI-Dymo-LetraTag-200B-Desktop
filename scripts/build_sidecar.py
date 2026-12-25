@@ -1,5 +1,5 @@
 """
-Cross-platform sidecar freezer (used by CI on macOS and Windows).
+Cross-platform sidecar freezer (used by CI on macOS, Windows and Linux).
 
 Freezes engine/dymo_bluetooth/sidecar.py with PyInstaller and copies the result
 to src-tauri/binaries/dymo-sidecar-<target-triple>[.exe] — the name Tauri expects

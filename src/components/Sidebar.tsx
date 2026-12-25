@@ -110,9 +110,9 @@ export function Sidebar() {
                   <button
                     key={i}
                     onClick={() => s.setIcon(g)}
-                    style={css(seg(state.icon === g) + ";width:34px;height:32px;display:flex;align-items:center;justify-content:center;font-size:13px;padding:0;")}
+                    style={css(seg(state.icon === g) + ";width:34px;height:32px;display:flex;align-items:center;justify-content:center;font-size:13px;padding:0;font-family:Inter,'Noto Sans Symbols 2',system-ui,sans-serif;")}
                   >
-                    {g === "" ? "∅" : g}
+                    {g === "" ? "∅" : g + "\uFE0E"}
                   </button>
                 ))}
               </div>

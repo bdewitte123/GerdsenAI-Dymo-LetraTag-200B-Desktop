@@ -6,12 +6,12 @@
 
 <p align="center">
   <strong>Design and print labels on the DYMO LetraTag 200B from your computer.</strong><br/>
-  A free, open-source desktop app for <strong>Windows &amp; macOS</strong> — over Bluetooth, no phone app.
+  A free, open-source desktop app for <strong>Windows, macOS &amp; Linux</strong> — over Bluetooth, no phone app.
 </p>
 
 <p align="center">
   <a href="https://github.com/GerdsenAI/GerdsenAI-Dymo-LetraTag-200B-Desktop/releases/latest"><img src="https://img.shields.io/github/v/release/GerdsenAI/GerdsenAI-Dymo-LetraTag-200B-Desktop?color=2fc46a&label=download" alt="Latest release" /></a>
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-2fc46a" alt="Platform: Windows | macOS" />
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-2fc46a" alt="Platform: Windows | macOS | Linux" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
   <a href="https://github.com/GerdsenAI/GerdsenAI-Dymo-LetraTag-200B-Desktop/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/GerdsenAI/GerdsenAI-Dymo-LetraTag-200B-Desktop/build.yml?label=build" alt="Build" /></a>
 </p>
@@ -20,7 +20,7 @@
 
 Label Studio gives the **DYMO LetraTag 200B** (LT-200B) what it never shipped with: a real desktop
 design surface. Type your text, pick a typeface and tape colour, and print over Bluetooth straight
-from your Mac or PC — **no phone app, no account, no cloud.** The live preview is the printer's exact
+from your Mac, PC or Linux machine — **no phone app, no account, no cloud.** The live preview is the printer's exact
 1-bit raster, so **what you see is byte-for-byte what prints.**
 
 It builds on the proven MIT Bluetooth engine
@@ -46,6 +46,7 @@ Grab the latest build from the **[Releases page »](https://github.com/GerdsenAI
 | **Windows** (installer) | `Label Studio_<ver>_x64-setup.exe` | Standard install + Start-menu shortcut |
 | **Windows** (portable) | `LabelStudio-portable-win64.zip` | Unzip and run — no install |
 | **macOS** | `.dmg` *(via CI)* | Built on the release CI matrix |
+| **Linux** | `.deb`, `.rpm`, `.AppImage` *(via CI)* | x86-64; Ubuntu 22.04, Debian 12, Fedora 36 or newer |
 
 Builds are **unsigned** for now: on Windows, SmartScreen may warn — choose *More info → Run anyway*;
 on macOS, right-click the app → *Open* (or `xattr -dr com.apple.quarantine "Label Studio.app"`).
@@ -69,9 +70,9 @@ on macOS, right-click the app → *Open* (or `xattr -dr com.apple.quarantine "La
 Yes. Label Studio prints to the LetraTag 200B directly from your computer over Bluetooth — you don't
 need the DYMO phone app or an account.
 
-**Does the DYMO LetraTag 200B work with a computer — Windows or Mac?**
+**Does the DYMO LetraTag 200B work with a computer — Windows, Mac or Linux?**
 Yes. Out of the box the LetraTag 200B pairs with a phone, but with Label Studio you can design and print
-from **Windows or macOS** over the same Bluetooth connection.
+from **Windows, macOS or Linux** over the same Bluetooth connection.
 
 **How do I print to the LetraTag 200B from my PC or Mac?**
 Download Label Studio, turn the printer on, click **Scan**, **Connect**, type your label, and **Print**.
@@ -86,7 +87,11 @@ Yes. Switch the editor to Barcode mode and type your data to print a real, scann
 **Why won't my LetraTag 200B print or connect?**
 Make sure the printer is on, the lid is closed, a cassette is inserted, and all four batteries are
 charged. The LetraTag drops idle Bluetooth links, so Label Studio automatically reconnects right before
-printing.
+printing. It accepts one connection at a time, so close the DYMO phone app too.
+
+**Do I need to pair the printer in my Linux Bluetooth settings?**
+No, just click **Scan** in Label Studio. It needs BlueZ 5.55 or newer with its service running
+(`sudo systemctl enable --now bluetooth`).
 
 **What tape does the LetraTag 200B use?**
 LT label tape (12 mm). The print head always burns black; the colour you see comes from the tape
@@ -125,6 +130,13 @@ engine/.venv/Scripts/python -m pip install bleak~=1.1.1 pillow~=11.0.0 "python-b
 npm run tauri dev
 ```
 
+On **Debian/Ubuntu**, install the system packages first (other distros: see the Tauri prerequisites):
+
+```bash
+sudo apt install libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev libssl-dev \
+  build-essential file patchelf rpm python3-venv bluez
+```
+
 In a debug build the app launches the sidecar straight from `engine/.venv` (no freeze needed), so
 frontend iteration is fast.
 
@@ -136,14 +148,28 @@ npm run tauri build -- --bundles nsis               # -> src-tauri/target/releas
 powershell -File scripts/package-portable.ps1        # -> release/LabelStudio-portable-win64.zip
 ```
 
-Both platforms build via the `build` GitHub Actions workflow (macOS + Windows matrix); push a `v*` tag
+```bash
+# Linux
+engine/.venv/bin/python scripts/build_sidecar.py     # freeze the sidecar
+npm run tauri build -- --bundles deb,rpm,appimage    # -> src-tauri/target/release/bundle/
+```
+
+A Linux build only runs on distros with the same or a newer glibc than the one it was built on.
+
+**Test the engine on Linux** without a printer; a virtual one stands in for it on a private D-Bus:
+
+```bash
+engine/.venv/bin/python -m unittest discover -s engine/tests -v
+```
+
+All platforms build via the `build` GitHub Actions workflow (macOS + Windows + Linux matrix); push a `v*` tag
 or run it from the Actions tab.
 
 ## Hardware notes
 
 Only the DYMO **LetraTag LT-200B** is supported. The printer won't print with the lid open (it may still
-report success), and all four batteries should be charged. Bluetooth requires Windows build ≥16299 or
-macOS ≥10.13.
+report success), and all four batteries should be charged. Bluetooth requires Windows build ≥16299,
+macOS ≥10.13, or Linux with BlueZ ≥5.55.
 
 ## Changelog
 

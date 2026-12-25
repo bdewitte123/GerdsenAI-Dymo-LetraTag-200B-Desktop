@@ -46,6 +46,33 @@ def _log(*args: Any) -> None:
     print("[sidecar]", *args, file=sys.stderr, flush=True)
 
 
+def _explain(exc: Exception) -> str:
+    """Turns the Bluetooth setup problems people run into on Linux into plain words."""
+    text = str(exc) or exc.__class__.__name__
+    if sys.platform != "linux":
+        return text
+    if "No powered Bluetooth adapters" in text:
+        return "Bluetooth is turned off. Turn it on and try again."
+    if "No Bluetooth adapters" in text:
+        return "No Bluetooth adapter found on this computer."
+    dbus_error = getattr(exc, "dbus_error", "")
+    if dbus_error == "org.freedesktop.DBus.Error.AccessDenied":
+        return "This user isn't allowed to use Bluetooth. Adding it to the 'bluetooth' group may help."
+    if (
+        isinstance(exc, (FileNotFoundError, ConnectionRefusedError))  # no system D-Bus
+        or dbus_error in (
+            "org.freedesktop.DBus.Error.ServiceUnknown",
+            "org.freedesktop.DBus.Error.NameHasNoOwner",
+            "org.freedesktop.systemd1.NoSuchUnit",
+        )
+    ):
+        return (
+            "The Bluetooth service (BlueZ) isn't running. Install the 'bluez' package, then run: "
+            "sudo systemctl enable --now bluetooth"
+        )
+    return text
+
+
 class Sidecar:
     def __init__(self) -> None:
         # Lazily imported so an `import error` surfaces as a clean JSON error
@@ -71,22 +98,27 @@ class Sidecar:
 
     async def _scan(self, timeout: int, ensure_mac: bool) -> List[Dict[str, Any]]:
         from bleak import BleakScanner
-        from dymo_bluetooth.bluetooth import SERVICE_UUID, is_espressif
+        from dymo_bluetooth.bluetooth import (
+            SERVICE_UUID, bluez_connected_printers, is_espressif, is_letratag,
+        )
 
         found: Dict[str, Dict[str, Any]] = {}
         devices: Dict[str, Any] = {}
+        for device in await bluez_connected_printers():
+            self._devices[device.address] = device
+            found[device.address] = {
+                "address": device.address,
+                "name": device.name or "DYMO LetraTag 200B",
+                "rssi": None,
+            }
+        if found:
+            return list(found.values())
         waited = 0.0
         async with BleakScanner(service_uuids=[SERVICE_UUID]) as scanner:
             while True:
                 pairs = scanner.discovered_devices_and_advertisement_data.values()
                 for device, adv in pairs:
-                    name = device.name or ""
-                    is_match = name.startswith("Letratag")
-                    # On non-macOS the engine also requires the advertised name to
-                    # end with the MAC (mirrors discover_printers()).
-                    if sys.platform != "darwin" and is_match:
-                        is_match = name.endswith(device.address.replace(":", ""))
-                    if not is_match:
+                    if not is_letratag(device):
                         continue
                     if ensure_mac and sys.platform != "darwin":
                         try:
@@ -108,7 +140,7 @@ class Sidecar:
         return list(found.values())
 
     async def _connect(self, address: str) -> Dict[str, Any]:
-        from dymo_bluetooth.bluetooth import Printer
+        from dymo_bluetooth.bluetooth import Printer, bluez_connected_printers
 
         if not address:
             raise ValueError("connect requires an 'address'")
@@ -118,6 +150,8 @@ class Sidecar:
                 await self._printer.disconnect()
             except Exception as exc:  # noqa: BLE001
                 _log("disconnect-before-connect failed:", exc)
+        for device in await bluez_connected_printers():
+            self._devices[device.address] = device
         device = self._devices.get(address)
         try:
             printer = Printer(device) if device is not None else Printer.from_address(address)
@@ -223,11 +257,12 @@ class Sidecar:
         except Exception as exc:  # noqa: BLE001
             _log("error handling", method, "->", repr(exc))
             _log(traceback.format_exc())
-            self._write({"id": rid, "error": {"message": str(exc) or exc.__class__.__name__}})
+            self._write({"id": rid, "error": {"message": _explain(exc)}})
 
     async def serve(self) -> None:
         loop = asyncio.get_running_loop()
         queue: "asyncio.Queue[Optional[str]]" = asyncio.Queue()
+        closed = asyncio.Event()
 
         def reader() -> None:
             # Blocking stdin reads live on their own thread; lines are handed to the
@@ -237,6 +272,7 @@ class Sidecar:
                 for raw in sys.stdin:
                     loop.call_soon_threadsafe(queue.put_nowait, raw)
             finally:
+                loop.call_soon_threadsafe(closed.set)
                 loop.call_soon_threadsafe(queue.put_nowait, None)
 
         threading.Thread(target=reader, name="stdin-reader", daemon=True).start()
@@ -250,8 +286,20 @@ class Sidecar:
             line = line.strip()
             if not line:
                 continue
-            await self._handle(line)
+            # Don't let a printer that never answers keep this process (and, on Linux,
+            # the Bluetooth connection) alive after the app has quit.
+            handling = asyncio.ensure_future(self._handle(line))
+            quitting = asyncio.ensure_future(closed.wait())
+            await asyncio.wait({handling, quitting}, return_when=asyncio.FIRST_COMPLETED)
+            quitting.cancel()
+            if not handling.done():
+                handling.cancel()
+                await asyncio.wait({handling}, timeout=2)
         _log("stdin closed, exiting")
+        try:
+            await asyncio.wait_for(self._disconnect(), timeout=5)
+        except Exception as exc:  # noqa: BLE001
+            _log("disconnect on exit failed:", repr(exc))
 
 
 def main() -> None:

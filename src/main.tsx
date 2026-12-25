@@ -17,6 +17,9 @@ import "@fontsource/jetbrains-mono/700.css";
 import "@fontsource/anton/400.css";
 import "@fontsource/caveat/500.css";
 import "@fontsource/caveat/700.css";
+// Monochrome glyphs for the "Extras" row. Without it, systems whose fallback is a
+// colour emoji font (most Linux desktops) lose ⚡ in the 1-bit raster.
+import "@fontsource/noto-sans-symbols-2/symbols-400.css";
 
 // StrictMode intentionally omitted: it double-invokes effects in dev, which would
 // fire duplicate sidecar calls (scan/connect/print) against real hardware.

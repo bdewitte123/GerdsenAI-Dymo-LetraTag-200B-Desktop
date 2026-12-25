@@ -38,6 +38,58 @@ def is_espressif(input_mac: str):
     return False
 
 
+def is_letratag(device: "BLEDevice") -> bool:
+    """
+    Returns True if a device found by a scan for SERVICE_UUID is a LetraTag.
+    """
+    # On Linux the name is BlueZ's alias, which can be changed by the user and can
+    # be missing from the first advertisement. The service UUID that the scan already
+    # filters on is specific to this printer, so it is enough by itself.
+    if platform == "linux":
+        return True
+    name = device.name or ""
+    if not name.startswith("Letratag"):
+        return False
+    return platform == "darwin" or name.endswith(device.address.replace(":", ""))
+
+
+async def bluez_connected_printers() -> List["BLEDevice"]:
+    """
+    Returns the printers that BlueZ is already connected to (always empty on other
+    systems than Linux).
+
+    BlueZ keeps a connection open when the program that made it crashes, and a
+    connected printer doesn't advertise, so neither a scan nor connecting by address
+    can find it until it drops the link by itself.
+    """
+    if platform != "linux":
+        return []
+    from bleak.backends.device import BLEDevice
+    from dbus_fast import BusType, Message, MessageType, unpack_variants
+    from dbus_fast.aio import MessageBus
+
+    bus = MessageBus(bus_type = BusType.SYSTEM)
+    try:
+        await bus.connect()
+        reply = await bus.call(Message(
+            destination = "org.bluez",
+            path = "/",
+            interface = "org.freedesktop.DBus.ObjectManager",
+            member = "GetManagedObjects"
+        ))
+    finally:
+        bus.disconnect()
+    if (reply is None) or (reply.message_type != MessageType.METHOD_RETURN):
+        return []
+    printers = []
+    for path, interfaces in unpack_variants(reply.body[0]).items():
+        props = interfaces.get("org.bluez.Device1", {})
+        if props.get("Connected") and (SERVICE_UUID in props.get("UUIDs", [])):
+            details = {"path": path, "props": props}
+            printers.append(BLEDevice(props["Address"], props.get("Alias"), details))
+    return printers
+
+
 class Printer:
     def __init__(self, impl: "BLEDevice") -> None:
         self._impl = impl
@@ -99,13 +151,21 @@ class Printer:
             if not future.done():
                 future.set_result(result)
         await self._client.start_notify(print_reply, reply_get)
-        chunks = list(command_print(canvas))
-        total = len(chunks)
-        for index, chunk in enumerate(chunks, start = 1):
-            await self._client.write_gatt_char(print_request, chunk, True)
-            if on_progress is not None:
-                on_progress(index, total)
-        return await future
+        try:
+            chunks = list(command_print(canvas))
+            total = len(chunks)
+            for index, chunk in enumerate(chunks, start = 1):
+                await self._client.write_gatt_char(print_request, chunk, True)
+                if on_progress is not None:
+                    on_progress(index, total)
+            return await future
+        finally:
+            # Without this, printing again on the same connection fails on BlueZ, as
+            # it allows only one subscription per client.
+            try:
+                await self._client.stop_notify(print_reply)
+            except Exception: # The link is already gone, and the subscription with it.
+                pass
 
 
 async def discover_printers(max_timeout: int = 5, ensure_mac: bool = False) -> List[Printer]:
@@ -114,17 +174,16 @@ async def discover_printers(max_timeout: int = 5, ensure_mac: bool = False) -> L
     has found in the initial search, waits for scanning until the max timeout has been 
     reached.
     """
-    printers: List[Printer] = []
+    printers: List[Printer] = [Printer(x) for x in await bluez_connected_printers()]
+    if printers:
+        return printers
     waited_total = 0
     async with BleakScanner(service_uuids = [SERVICE_UUID]) as scanner:
         while True:
             # TODO: In some cases, advetisement data may be non-null, containing
             # additional metadata about printer state but it is not implemented yet.
             for device, _ in scanner.discovered_devices_and_advertisement_data.values():
-                has_valid_name = (device.name or "").startswith("Letratag")
-                if (platform != "darwin") and has_valid_name:
-                    has_valid_name = (device.name or "").endswith(device.address.replace(':', ''))
-                if not has_valid_name:
+                if not is_letratag(device):
                     continue
                 if ensure_mac and (not is_espressif(device.address)):
                     print(

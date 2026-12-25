@@ -51,11 +51,11 @@ export const ICONS = ["", "★", "♥", "✓", "→", "●", "⚡", "☂", "✿"
 export const FONT_ORDER: FontFamily[] = ["condensed", "grotesk", "mono", "display", "script"];
 
 export const FONTS: Record<FontFamily, { label: string; stack: string }> = {
-  condensed: { label: "Condensed", stack: "'Oswald','Arial Narrow','Roboto Condensed',sans-serif" },
-  grotesk: { label: "Grotesk", stack: "'Space Grotesk',system-ui,sans-serif" },
-  mono: { label: "Mono", stack: "'JetBrains Mono',ui-monospace,Menlo,monospace" },
-  display: { label: "Display", stack: "'Anton','Arial Narrow',sans-serif" },
-  script: { label: "Script", stack: "'Caveat',ui-rounded,cursive" },
+  condensed: { label: "Condensed", stack: "'Oswald','Noto Sans Symbols 2','Arial Narrow','Roboto Condensed',sans-serif" },
+  grotesk: { label: "Grotesk", stack: "'Space Grotesk','Noto Sans Symbols 2',system-ui,sans-serif" },
+  mono: { label: "Mono", stack: "'JetBrains Mono','Noto Sans Symbols 2',ui-monospace,Menlo,monospace" },
+  display: { label: "Display", stack: "'Anton','Noto Sans Symbols 2','Arial Narrow',sans-serif" },
+  script: { label: "Script", stack: "'Caveat','Noto Sans Symbols 2',ui-rounded,cursive" },
 };
 
 export interface Template {

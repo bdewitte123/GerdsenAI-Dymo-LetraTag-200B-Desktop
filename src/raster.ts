@@ -41,7 +41,8 @@ export function buildBitmap(s: LabelState): Bitmap {
   if (s.mode === "barcode") return code128Bitmap(s.barcode || "", H);
 
   const L = s.twoLines ? [s.line1 || "", s.line2 || ""] : [s.line1 || ""];
-  if (s.icon) L[0] = s.icon + " " + L[0];
+  // U+FE0E asks for the text form of the glyph rather than a colour emoji.
+  if (s.icon) L[0] = s.icon + "\uFE0E " + L[0];
   if (s.date) {
     if (s.twoLines) L[1] = (L[1] ? L[1] + "  " : "") + todayStr();
     else L[0] = (L[0] ? L[0] + "  " : "") + todayStr();

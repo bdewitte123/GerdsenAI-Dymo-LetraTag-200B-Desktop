@@ -231,7 +231,9 @@ async fn connect(bridge: State<'_, SharedBridge>, address: String) -> Result<Val
         bridge.inner(),
         "connect",
         json!({ "address": address }),
-        Duration::from_secs(25),
+        // Long enough for the engine's fallback: a failed attempt on the cached
+        // device, then a new search by address and a second attempt.
+        Duration::from_secs(45),
     )
     .await
 }
@@ -261,8 +263,21 @@ async fn print_label(
     rpc(bridge.inner(), "print", params, Duration::from_secs(120)).await
 }
 
+/// WebKitGTK's DMABUF renderer shows an empty window on many NVIDIA driver setups, so
+/// turn it off there unless the user has set the variable themselves.
+#[cfg(target_os = "linux")]
+fn work_around_nvidia() {
+    const VAR: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
+    if std::env::var_os(VAR).is_none() && std::path::Path::new("/proc/driver/nvidia/version").exists() {
+        std::env::set_var(VAR, "1");
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    work_around_nvidia();
+
     tauri::Builder::default()
         .setup(|app| {
             let handle = app.handle().clone();

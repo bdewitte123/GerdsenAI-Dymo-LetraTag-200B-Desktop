@@ -1,6 +1,6 @@
 name: build
 
-# Produces installers for both desktop targets. PyInstaller can't cross-compile,
+# Produces installers for every desktop target. PyInstaller can't cross-compile,
 # so each OS freezes its own sidecar and bundles the Tauri app natively.
 on:
   workflow_dispatch:
@@ -17,9 +17,20 @@ jobs:
             bundles: nsis
           - os: macos-latest
             bundles: app,dmg
+          # The oldest image with WebKitGTK 4.1: binaries need the glibc they were
+          # built with or a newer one, so this decides which distros can run them.
+          - os: ubuntu-22.04
+            bundles: deb,rpm,appimage
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev libssl-dev \
+            build-essential file patchelf rpm dbus
 
       - uses: actions/setup-node@v4
         with:
@@ -44,6 +55,10 @@ jobs:
       - name: Freeze Python sidecar
         run: python scripts/build_sidecar.py
 
+      - name: Test the frozen sidecar against a virtual printer
+        if: runner.os == 'Linux'
+        run: SIDECAR="$(ls "$PWD"/src-tauri/binaries/dymo-sidecar-*)" python -m unittest discover -s engine/tests -v
+
       - name: Install frontend deps
         run: npm ci
 
@@ -66,7 +81,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          find src-tauri/target/release/bundle -type f \( -name '*.exe' -o -name '*.dmg' -o -name '*.msi' \) -print0 |
+          find src-tauri/target/release/bundle -type f \( -name '*.exe' -o -name '*.dmg' -o -name '*.msi' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -print0 |
             while IFS= read -r -d '' f; do
               echo "Uploading: $f"
               gh release upload "$GITHUB_REF_NAME" "$f" --clobber

@@ -4,6 +4,21 @@ All notable changes to GerdsenAI Label Studio are documented here. The format is
 on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Linux support**, with `.deb`, `.rpm` and AppImage packages, and tests that run the
+  engine against a virtual printer on Linux.
+
+### Fixed
+- Linux: printing a second label on the same connection no longer fails first and
+  reconnects.
+- Linux: the printer is released when the app quits, and a connection left over from a
+  crash is picked up again instead of making the printer impossible to find.
+- Linux: clear messages when Bluetooth is off, missing, or its service isn't running.
+- The ⚡ glyph no longer prints as blank space where the system font for it is a colour
+  emoji; a monochrome symbol font is now bundled.
+
 ## [0.1.1] — 2026-06-23
 
 ### Fixed
