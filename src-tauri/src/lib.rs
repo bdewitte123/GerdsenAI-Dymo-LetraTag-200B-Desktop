@@ -220,7 +220,8 @@ async fn scan(
         bridge.inner(),
         "scan",
         json!({ "timeout": t, "ensure_mac": ensure_mac.unwrap_or(false) }),
-        Duration::from_secs(t + 8),
+        // The engine scans a second time if the system ends the first scan early.
+        Duration::from_secs(2 * t + 8),
     )
     .await
 }

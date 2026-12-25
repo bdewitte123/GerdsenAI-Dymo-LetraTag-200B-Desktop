@@ -4,11 +4,13 @@ from pathlib import Path
 from sys import stderr, platform
 from PIL import Image, ImageChops
 from bleak import BleakScanner, BleakClient
-from typing import List, TYPE_CHECKING
+from bleak.exc import BleakError
+from typing import Callable, List, Tuple, TYPE_CHECKING
 from dymo_bluetooth.printer import Canvas, Result, command_print
 
 if TYPE_CHECKING:
     from bleak.backends.device import BLEDevice
+    from bleak.backends.scanner import AdvertisementData
     from bleak.backends.characteristic import BleakGATTCharacteristic
 
 
@@ -168,6 +170,45 @@ class Printer:
                 pass
 
 
+async def scan_devices(
+    match: Callable[["BLEDevice"], bool], timeout: float
+) -> List[Tuple["BLEDevice", "AdvertisementData"]]:
+    """
+    Scans until at least one device that offers the printer's service matches, or the
+    timeout has been reached. Returns the matching devices.
+    """
+    # BlueZ can end a discovery by itself, for example when the adapter resets. Nothing
+    # tells us until we stop the scan, so if nothing was found by then, scan once more.
+    for _ in range(2):
+        scanner = BleakScanner(service_uuids = [SERVICE_UUID])
+        ended_early = False
+        waited = 0.0
+        await scanner.start()
+        try:
+            while True:
+                # TODO: In some cases, advetisement data may be non-null, containing
+                # additional metadata about printer state but it is not implemented yet.
+                seen = scanner.discovered_devices_and_advertisement_data.values()
+                found = [(device, adv) for device, adv in seen if match(device)]
+                if found or (waited >= timeout):
+                    break
+                await asyncio.sleep(0.5)
+                waited += 0.5
+        finally:
+            try:
+                await scanner.stop()
+            except BleakError as exc:
+                if "No discovery started" not in str(exc):
+                    raise
+                ended_early = True
+        if found or (not ended_early):
+            return found
+    raise BleakError(
+        "Bluetooth stopped searching before the printer was found. " +
+        "Turn Bluetooth off and on again, then retry."
+    )
+
+
 async def discover_printers(max_timeout: int = 5, ensure_mac: bool = False) -> List[Printer]:
     """
     Searches for printers nearby and returns a list of Printer objects. If no printer
@@ -177,31 +218,20 @@ async def discover_printers(max_timeout: int = 5, ensure_mac: bool = False) -> L
     printers: List[Printer] = [Printer(x) for x in await bluez_connected_printers()]
     if printers:
         return printers
-    waited_total = 0
-    async with BleakScanner(service_uuids = [SERVICE_UUID]) as scanner:
-        while True:
-            # TODO: In some cases, advetisement data may be non-null, containing
-            # additional metadata about printer state but it is not implemented yet.
-            for device, _ in scanner.discovered_devices_and_advertisement_data.values():
-                if not is_letratag(device):
-                    continue
-                if ensure_mac and (not is_espressif(device.address)):
-                    print(
-                        f"A possible printer is found, but its MAC {device.address} isn't whitelisted, " +
-                        "thus ignored. If it isn't right, either disable MAC checking or open a issue.",
-                        file = stderr
-                    )
-                    continue
-                printers.append(Printer(device))
-            # Do we have any candidate printers? If so, return the found printers. 
-            # Otherwise, wait for the next scans until we found any.
-            if printers:
-                break
-            elif waited_total >= max_timeout:
-                return []
-            await asyncio.sleep(0.5)
-            waited_total += 0.5
-    return printers
+
+    def match(device: "BLEDevice") -> bool:
+        if not is_letratag(device):
+            return False
+        if ensure_mac and (not is_espressif(device.address)):
+            print(
+                f"A possible printer is found, but its MAC {device.address} isn't whitelisted, " +
+                "thus ignored. If it isn't right, either disable MAC checking or open a issue.",
+                file = stderr
+            )
+            return False
+        return True
+
+    return [Printer(device) for device, _ in await scan_devices(match, max_timeout)]
 
 
 def convert_image_to_canvas(

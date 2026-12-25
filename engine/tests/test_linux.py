@@ -165,6 +165,23 @@ class LinuxTests(unittest.TestCase):
         self.printer("--connected")
         self.assertTrue(self.call(self.sidecar(), "connect", address=MAC)["connected"])
 
+    def test_discovery_that_ends_by_itself(self):
+        for when in ("early", "late"):
+            with self.subTest(when):
+                fake, sidecar = self.printer("--lose-discovery", when), self.sidecar()
+                found = self.call(sidecar, "scan", timeout=1)["printers"]
+                self.assertEqual([p["address"] for p in found], [MAC])
+                self.call(sidecar, "connect", address=MAC)
+                self.assertEqual(self.call(sidecar, "print", png_base64=self.label())["name"], "SUCCESS")
+                fake.close()
+
+    def test_discovery_that_ends_while_connecting_by_address(self):
+        for when in ("early", "late"):
+            with self.subTest(when):
+                fake, sidecar = self.printer("--lose-discovery", when), self.sidecar()
+                self.assertTrue(self.call(sidecar, "connect", address=MAC)["connected"])
+                fake.close()
+
     def test_renamed_printer_is_still_found(self):
         self.printer("--name", "Workshop labels")
         found = self.call(self.sidecar(), "scan", timeout=2)["printers"]

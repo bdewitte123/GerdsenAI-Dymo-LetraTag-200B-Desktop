@@ -15,6 +15,8 @@ on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project fo
   reconnects.
 - Linux: the printer is released when the app quits, and a connection left over from a
   crash is picked up again instead of making the printer impossible to find.
+- Linux: scanning no longer fails with "No discovery started" when the system ends the
+  Bluetooth discovery early.
 - Linux: clear messages when Bluetooth is off, missing, or its service isn't running.
 - The ⚡ glyph no longer prints as blank space where the system font for it is a colour
   emoji; a monochrome symbol font is now bundled.

@@ -97,13 +97,11 @@ class Sidecar:
     # ----- methods --------------------------------------------------------
 
     async def _scan(self, timeout: int, ensure_mac: bool) -> List[Dict[str, Any]]:
-        from bleak import BleakScanner
         from dymo_bluetooth.bluetooth import (
-            SERVICE_UUID, bluez_connected_printers, is_espressif, is_letratag,
+            bluez_connected_printers, is_espressif, is_letratag, scan_devices,
         )
 
         found: Dict[str, Dict[str, Any]] = {}
-        devices: Dict[str, Any] = {}
         for device in await bluez_connected_printers():
             self._devices[device.address] = device
             found[device.address] = {
@@ -113,34 +111,28 @@ class Sidecar:
             }
         if found:
             return list(found.values())
-        waited = 0.0
-        async with BleakScanner(service_uuids=[SERVICE_UUID]) as scanner:
-            while True:
-                pairs = scanner.discovered_devices_and_advertisement_data.values()
-                for device, adv in pairs:
-                    if not is_letratag(device):
-                        continue
-                    if ensure_mac and sys.platform != "darwin":
-                        try:
-                            if not is_espressif(device.address):
-                                continue
-                        except Exception:
-                            pass
-                    found[device.address] = {
-                        "address": device.address,
-                        "name": device.name or "DYMO LetraTag 200B",
-                        "rssi": getattr(adv, "rssi", None),
-                    }
-                    devices[device.address] = device
-                if found or waited >= timeout:
-                    break
-                await asyncio.sleep(0.5)
-                waited += 0.5
-        self._devices.update(devices)
+
+        def match(device: Any) -> bool:
+            if not is_letratag(device):
+                return False
+            if ensure_mac and sys.platform != "darwin":
+                try:
+                    return is_espressif(device.address)
+                except Exception:  # noqa: BLE001
+                    pass
+            return True
+
+        for device, adv in await scan_devices(match, timeout):
+            self._devices[device.address] = device
+            found[device.address] = {
+                "address": device.address,
+                "name": device.name or "DYMO LetraTag 200B",
+                "rssi": getattr(adv, "rssi", None),
+            }
         return list(found.values())
 
     async def _connect(self, address: str) -> Dict[str, Any]:
-        from dymo_bluetooth.bluetooth import Printer, bluez_connected_printers
+        from dymo_bluetooth.bluetooth import Printer, bluez_connected_printers, scan_devices
 
         if not address:
             raise ValueError("connect requires an 'address'")
@@ -153,8 +145,19 @@ class Sidecar:
         for device in await bluez_connected_printers():
             self._devices[device.address] = device
         device = self._devices.get(address)
+
+        async def by_address() -> Any:
+            # Bleak would do this search itself, but its version fails when BlueZ ends
+            # the discovery early (see scan_devices).
+            if sys.platform != "linux":
+                return Printer.from_address(address)
+            nearby = await scan_devices(lambda d: d.address.upper() == address.upper(), 10)
+            if not nearby:
+                raise RuntimeError("The printer wasn't found. Make sure it's on and nearby.")
+            return Printer(nearby[0][0])
+
         try:
-            printer = Printer(device) if device is not None else Printer.from_address(address)
+            printer = Printer(device) if device is not None else await by_address()
             await printer.connect()
         except Exception as exc:  # noqa: BLE001
             # A cached scan handle can go stale (WinRT especially); fall back to a
@@ -162,7 +165,7 @@ class Sidecar:
             if device is None:
                 raise
             _log(f"connect via cached device failed ({exc!r}); retrying by address")
-            printer = Printer.from_address(address)
+            printer = await by_address()
             await printer.connect()
         self._printer = printer
         return {"connected": True, "address": printer.address, "name": "DYMO LetraTag 200B"}

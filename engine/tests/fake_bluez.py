@@ -8,6 +8,7 @@ engine has to cope with:
 
   - a connection outlives the process that opened it
   - a connected printer stops advertising, so a scan can't see it
+  - discovery can end by itself, after which StopDiscovery fails
   - StartNotify fails with InProgress if the same client is already subscribed
 
 Every state change and every decoded print job is written to stdout as a JSON line.
@@ -60,6 +61,8 @@ class Adapter(ServiceInterface):
     @method()
     async def StopDiscovery(self):
         self.world.stop_discovery()
+        if self.world.lost:
+            raise DBusError("org.bluez.Error.Failed", "No discovery started")
 
 
 class Device(ServiceInterface):
@@ -180,6 +183,8 @@ class World:
         self.adapter = Adapter(self, not options.unpowered)
         self.device = Device(self, options.name)
         self.mute = options.mute
+        self.lose = options.lose_discovery
+        self.lost = False
         self.service = Service()
         self.write = Characteristic(self, 1, ["write"])
         self.reply = Characteristic(self, 2, ["notify"])
@@ -191,6 +196,10 @@ class World:
 
     def start_discovery(self):
         self.stop_discovery()
+        self.lost = self.lose is not None
+        if self.lose == "early":
+            self.lose = None  # only the first time
+            return
         self.advertiser = asyncio.get_running_loop().create_task(self._advertise())
 
     def stop_discovery(self):
@@ -272,6 +281,10 @@ async def main():
     parser.add_argument("--connected", action="store_true", help="start with a leftover connection")
     parser.add_argument("--unpowered", action="store_true", help="Bluetooth switched off")
     parser.add_argument("--mute", action="store_true", help="never answer a print job")
+    parser.add_argument(
+        "--lose-discovery", choices=["early", "late"],
+        help="early: the first discovery ends before finding anything; late: each ends after finding the printer",
+    )
     options = parser.parse_args()
     if "DBUS_SYSTEM_BUS_ADDRESS" not in os.environ:
         parser.error("set DBUS_SYSTEM_BUS_ADDRESS to a private bus first")
