@@ -60,6 +60,8 @@ on macOS, right-click the app → *Open* (or `xattr -dr com.apple.quarantine "La
 - **Printable glyphs**, "insert today's date", and 8 quick-start templates (name badge, cable label,
   pantry jar, address, and more).
 - **Real, scannable Code 128 barcodes.**
+- **QR codes** up to 53 characters (77 if only capitals and digits), with the manual pairing code for
+  Matter devices.
 - **Real Bluetooth** scan, pair, and print — with honest status (printed, battery-low, no-cassette) and
   automatic reconnect.
 - **Premium native window** — frameless, resizable, maximizable, plus a portable Windows build.

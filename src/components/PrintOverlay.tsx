@@ -4,7 +4,7 @@
 import { useEffect, useRef } from "react";
 import { accent, hexA } from "../data";
 import { Icon } from "../icons";
-import { paint } from "../raster";
+import { paint, printStretch } from "../raster";
 import { useStore } from "../store";
 import { css } from "../ui";
 
@@ -25,7 +25,7 @@ export function PrintOverlay() {
   const stageText = pr.stage === "rasterizing" ? "Rasterizing label…" : "Sending to LetraTag";
   const subText =
     pr.stage === "rasterizing"
-      ? "1-bit · " + bitmap.w + "×30 px · stretch ×" + state.stretch
+      ? "1-bit · " + bitmap.w + "×30 px · stretch ×" + printStretch(state)
       : "chunk " + (pr.sent || 0) + " / " + (pr.total || 1) + "  ·  " + (pr.percent || 0) + "%";
 
   const ic = res ? (res.ok ? (res.warn ? "#f5c542" : "#2fc46a") : "#ff6a5c") : "#2fc46a";

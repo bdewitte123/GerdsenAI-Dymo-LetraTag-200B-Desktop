@@ -15,7 +15,7 @@ export function TitleBar() {
   const ac = accent();
 
   const filename =
-    (state.mode === "barcode" ? "barcode" : "label") +
+    (state.mode === "text" ? "label" : state.mode) +
     "-" +
     (state.line1 || "untitled").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 16) +
     ".png";

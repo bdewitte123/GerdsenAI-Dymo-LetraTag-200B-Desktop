@@ -3,6 +3,8 @@
 
 import { accent, FONTS, FONT_ORDER, ICONS, TAPE_ORDER, TAPES, TEMPLATES } from "../data";
 import { Icon } from "../icons";
+import { pairingCode } from "../matter";
+import { encodeQr } from "../qr";
 import { useStore } from "../store";
 import { css, SEC_LABEL, seg } from "../ui";
 
@@ -11,6 +13,8 @@ export function Sidebar() {
   const { state } = s;
   const ac = accent();
   const isText = state.mode === "text";
+  const pairing = state.mode === "qr" ? pairingCode(state.qr) : null;
+  const qrTooLong = state.mode === "qr" && !!state.qr.trim() && !encodeQr(state.qr);
 
   return (
     <div style={css("width:300px;flex:none;border-right:1px solid rgba(255,255,255,.06);background:#0b0b0e;display:flex;flex-direction:column;")}>
@@ -20,7 +24,8 @@ export function Sidebar() {
           <div style={css(SEC_LABEL)}>Content</div>
           <div style={css("display:flex;gap:6px;padding:3px;background:rgba(255,255,255,.04);border-radius:9px;border:1px solid rgba(255,255,255,.07);margin-bottom:10px;")}>
             <button onClick={() => s.setMode("text")} style={css(seg(isText) + ";flex:1;text-align:center;padding:9px;")}>Text</button>
-            <button onClick={() => s.setMode("barcode")} style={css(seg(!isText) + ";flex:1;text-align:center;padding:9px;")}>Barcode</button>
+            <button onClick={() => s.setMode("barcode")} style={css(seg(state.mode === "barcode") + ";flex:1;text-align:center;padding:9px;")}>Barcode</button>
+            <button onClick={() => s.setMode("qr")} style={css(seg(state.mode === "qr") + ";flex:1;text-align:center;padding:9px;")}>QR</button>
           </div>
 
           {isText ? (
@@ -44,6 +49,32 @@ export function Sidebar() {
                   <button onClick={() => s.setAlign("center")} style={css(seg(state.align === "center"))}>≡</button>
                   <button onClick={() => s.setAlign("right")} style={css(seg(state.align === "right"))}>›</button>
                 </div>
+              </div>
+            </div>
+          ) : state.mode === "qr" ? (
+            <div style={css("display:flex;flex-direction:column;gap:8px;")}>
+              <input
+                value={state.qr}
+                onChange={(e) => s.patch({ qr: e.target.value, print: null })}
+                placeholder="Link, text or MT: code"
+                spellCheck={false}
+                style={css("width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.1);background:#161619;color:#f2f2f4;font-size:12px;font-weight:600;font-family:ui-monospace,Menlo,monospace;")}
+              />
+              <input
+                value={state.qrText}
+                onChange={(e) => s.patch({ qrText: e.target.value, print: null })}
+                placeholder="Text beside the code (optional)"
+                style={css("width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.1);background:#161619;color:#f2f2f4;font-size:13px;font-weight:600;")}
+              />
+              {pairing && (
+                <button onClick={() => s.patch({ qrPairing: !state.qrPairing })} style={css(seg(state.qrPairing) + ";width:100%;")}>
+                  Matter pairing code {pairing}
+                </button>
+              )}
+              <div style={css("font-size:11px;font-weight:600;line-height:1.5;color:" + (qrTooLong ? "#ff8a7e" : "#62626a") + ";")}>
+                {qrTooLong
+                  ? "Too long for this printer: at most 53 characters, or 77 if they are only capitals and digits."
+                  : "Black on white tape scans best. Test the label before you rely on it."}
               </div>
             </div>
           ) : (

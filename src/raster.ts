@@ -9,6 +9,7 @@
 
 import { FONTS, TAPES, type Tape } from "./data";
 import { code128Bitmap } from "./barcode";
+import { QR_STRETCH, qrBitmap } from "./qr";
 import type { Bitmap, LabelState } from "./types";
 
 export const HEAD_PX = 30;
@@ -39,6 +40,7 @@ function drawLine(
 export function buildBitmap(s: LabelState): Bitmap {
   const H = HEAD_PX;
   if (s.mode === "barcode") return code128Bitmap(s.barcode || "", H);
+  if (s.mode === "qr") return qrBitmap(s, H);
 
   const L = s.twoLines ? [s.line1 || "", s.line2 || ""] : [s.line1 || ""];
   // U+FE0E asks for the text form of the glyph rather than a colour emoji.
@@ -180,6 +182,11 @@ export function bitmapToPngBase64(b: Bitmap): string {
     }
   }
   return cv.toDataURL("image/png").split(",", 2)[1];
+}
+
+/** The stretch to print with: a QR code only scans if its modules come out square. */
+export function printStretch(s: LabelState): number {
+  return s.mode === "qr" ? QR_STRETCH : s.stretch;
 }
 
 export function sizeNote(lastW: number, stretch: number): string {

@@ -36,6 +36,7 @@
     "react-dom": "^19.1.0",
     "@tauri-apps/api": "^2",
     "lucide-react": "^0.460.0",
+    "qrcode-generator": "^2.0.4",
     "@fontsource/oswald": "^5.1.0",
     "@fontsource/space-grotesk": "^5.1.0",
     "@fontsource/jetbrains-mono": "^5.1.0",

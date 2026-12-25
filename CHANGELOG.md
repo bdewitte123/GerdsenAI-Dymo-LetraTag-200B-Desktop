@@ -7,6 +7,8 @@ on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project fo
 ## [Unreleased]
 
 ### Added
+- **QR codes**, with optional text beside them. For a Matter code (`MT:…`) the manual
+  pairing code can be printed too.
 - **Linux support**, with `.deb`, `.rpm` and AppImage packages, and tests that run the
   engine against a virtual printer on Linux.
 

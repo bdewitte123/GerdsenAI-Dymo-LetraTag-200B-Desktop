@@ -4,8 +4,8 @@
 import { useEffect, useRef } from "react";
 import { accent, hexA, TAPES } from "../data";
 import { Icon } from "../icons";
-import { paint, sizeNote } from "../raster";
-import { useStore } from "../store";
+import { paint, printStretch, sizeNote } from "../raster";
+import { isEmpty, useStore } from "../store";
 import { css } from "../ui";
 
 export function CanvasStage() {
@@ -13,18 +13,15 @@ export function CanvasStage() {
   const ac = accent();
   const mainRef = useRef<HTMLCanvasElement>(null);
 
-  const empty =
-    state.mode === "barcode"
-      ? !(state.barcode || "").trim()
-      : !((state.line1 || "").trim() || (state.twoLines && (state.line2 || "").trim()) || state.icon || state.date);
+  const empty = isEmpty(state);
 
   useEffect(() => {
     if (mainRef.current) paint(mainRef.current, bitmap, state, "main");
-  }, [bitmap, state.tape, state.invert, state.mode]);
+  }, [bitmap, empty, state.tape, state.invert, state.mode]);
 
   const printRunning = !!(state.print && state.print.stage !== "result");
   const printLabel = printRunning ? "Printing…" : state.conn === "on" ? "Print" : "Connect & print";
-  const disabled = empty && state.mode === "text";
+  const disabled = empty && state.mode !== "barcode";
   const pBase = "display:inline-flex;align-items:center;gap:6px;border:none;border-radius:9px;color:#0a0a0a;font-size:13px;font-weight:700;cursor:pointer;transition:all .15s;padding:9px 18px;";
   const pBg =
     printRunning || disabled
@@ -63,7 +60,7 @@ export function CanvasStage() {
               <canvas className="gcv" ref={mainRef} />
             </div>
             <div style={css("display:flex;align-items:center;gap:10px;font-size:12px;color:#62626a;font-weight:600;letter-spacing:.02em;")}>
-              <span>{sizeNote(bitmap.w, state.stretch)}</span>
+              <span>{sizeNote(bitmap.w, printStretch(state))}</span>
               <span style={css("opacity:.4;")}>·</span>
               <span>{TAPES[state.tape].label} tape</span>
             </div>

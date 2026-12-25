@@ -7,7 +7,7 @@ export type FontSize = "S" | "M" | "L";
 export type FontFamily = "condensed" | "grotesk" | "mono" | "display" | "script";
 export type Align = "left" | "center" | "right";
 export type TapeId = "white" | "clear" | "yellow" | "red" | "green" | "blue" | "silver";
-export type Mode = "text" | "barcode";
+export type Mode = "text" | "barcode" | "qr";
 export type PrintStage = "rasterizing" | "sending" | "result";
 
 export interface PrintResult {
@@ -40,6 +40,9 @@ export interface Snapshot {
   tape: TapeId;
   mode: Mode;
   barcode: string;
+  qr: string;
+  qrText: string;
+  qrPairing: boolean;
   icon: string;
   date: boolean;
   padding: number;
@@ -73,6 +76,9 @@ export interface LabelState {
   tape: TapeId;
   mode: Mode;
   barcode: string;
+  qr: string;
+  qrText: string;
+  qrPairing: boolean;
   icon: string;
   date: boolean;
   padding: number;

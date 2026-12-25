@@ -14,11 +14,14 @@ import {
   type ReactNode,
 } from "react";
 import * as backend from "./backend";
-import { buildBitmap, buildPrintBitmap, bitmapToPngBase64 } from "./raster";
-import type { Bitmap, LabelState, PrintResult, Snapshot } from "./types";
+import { buildBitmap, buildPrintBitmap, bitmapToPngBase64, printStretch } from "./raster";
+import { encodeQr } from "./qr";
+import type { Bitmap, LabelState, Mode, PrintResult, Snapshot } from "./types";
 
-function isEmpty(s: LabelState): boolean {
+/** True if there is nothing to print. */
+export function isEmpty(s: LabelState): boolean {
   if (s.mode === "barcode") return !(s.barcode || "").trim();
+  if (s.mode === "qr") return !encodeQr(s.qr);
   return !((s.line1 || "").trim() || (s.twoLines && (s.line2 || "").trim()) || s.icon || s.date);
 }
 
@@ -26,7 +29,7 @@ function snapshot(s: LabelState): Snapshot {
   return {
     line1: s.line1, line2: s.line2, twoLines: s.twoLines, font: s.font, fontFamily: s.fontFamily,
     bold: s.bold, underline: s.underline, invert: s.invert, align: s.align, tape: s.tape,
-    mode: s.mode, barcode: s.barcode, icon: s.icon, date: s.date, padding: s.padding,
+    mode: s.mode, barcode: s.barcode, qr: s.qr, qrText: s.qrText, qrPairing: s.qrPairing, icon: s.icon, date: s.date, padding: s.padding,
   };
 }
 
@@ -97,6 +100,9 @@ function initialState(): LabelState {
     tape: "white",
     mode: "text",
     barcode: "GERDSEN-200B",
+    qr: "",
+    qrText: "",
+    qrPairing: true,
     icon: "",
     date: false,
     padding: 1,
@@ -122,7 +128,7 @@ export interface Store {
   setBarcode: (v: string) => void;
   setPadding: (v: number) => void;
   toggleTwo: () => void;
-  setMode: (m: "text" | "barcode") => void;
+  setMode: (m: Mode) => void;
   // style
   setFontSize: (f: "S" | "M" | "L") => void;
   setFontFamily: (f: LabelState["fontFamily"]) => void;
@@ -179,7 +185,8 @@ export function LabelStudioProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       state.mode, state.line1, state.line2, state.twoLines, state.font, state.fontFamily,
-      state.bold, state.underline, state.align, state.barcode, state.icon, state.date,
+      state.bold, state.underline, state.align, state.barcode, state.qr, state.qrText,
+      state.qrPairing, state.icon, state.date,
       state.padding, fontsReady,
     ],
   );
@@ -191,7 +198,7 @@ export function LabelStudioProvider({ children }: { children: ReactNode }) {
     patch({ print: { stage: "rasterizing", percent: 0, sent: 0, total: 0, result: null } });
     try {
       const png = bitmapToPngBase64(buildPrintBitmap(s));
-      const reply = await backend.printLabel(png, s.stretch, s.addr || undefined);
+      const reply = await backend.printLabel(png, printStretch(s), s.addr || undefined);
       const result = mapResult(reply.code);
       const cur = stateRef.current;
       let history = cur.history;
@@ -199,6 +206,8 @@ export function LabelStudioProvider({ children }: { children: ReactNode }) {
         const label =
           cur.mode === "barcode"
             ? "▮ " + cur.barcode
+            : cur.mode === "qr"
+            ? "QR " + (cur.qrText || cur.qr)
             : cur.line1 + (cur.twoLines && cur.line2 ? " / " + cur.line2 : "");
         history = [{ text: label, snap: snapshot(cur) }, ...history].slice(0, 8);
       }
